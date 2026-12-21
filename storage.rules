@@ -1,0 +1,19 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function chatMember(chatId) {
+      return signedIn()
+        && firestore.exists(/databases/(default)/documents/chats/$(chatId))
+        && request.auth.uid in firestore.get(/databases/(default)/documents/chats/$(chatId)).data.participants;
+    }
+    match /voiceNotes/{chatId}/{fileName} {
+      allow read: if chatMember(chatId);
+      allow write: if chatMember(chatId) && request.resource.size < 2 * 1024 * 1024;
+    }
+    match /chatFiles/{chatId}/{fileName} {
+      allow read: if chatMember(chatId);
+      allow write: if chatMember(chatId) && request.resource.size < 8 * 1024 * 1024;
+    }
+  }
+}
